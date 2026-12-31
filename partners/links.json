@@ -1,5 +1,5 @@
 {
-  "_note": "쿠팡 파트너스 링크를 여기 넣으면 그 특가가 보드에 공개됩니다. 키는 딜 id(예: moeum:263362) 또는 원문 글 URL. partners_url 이 없는 특가는 보드에 자동으로 숨겨집니다(남 좋은 일 방지). 공개 data/deals.json 에는 partners_url 만 나가고 원문 출처는 나가지 않습니다. overrides 는 링크 발급 시점에 파트너스 화면에서 확인한 실제 상품명·현재 판매가로 초안 값을 고쳐 쓰는 자리입니다(2026-12-31 13:5x KST 실측).",
+  "_note": "쿠팡 파트너스 링크를 여기 넣으면 그 특가가 보드에 공개됩니다. 키는 딜 id(예: moeum:263362) 또는 원문 글 URL. partners_url 이 없는 특가는 보드에 자동으로 숨겨집니다(남 좋은 일 방지). 공개 data/deals.json 에는 partners_url 만 나가고 원문 출처는 나가지 않습니다. overrides 는 링크 발급 시점(2026-12-31 13:5x KST)에 파트너스·쿠팡 상품 화면에서 확인한 실제 상품명·현재 판매가로 초안 값을 고쳐 쓰는 자리입니다. 초안 가격은 '쿠폰 적용가'인 경우가 많아 그대로 두거나 discount 에 '쿠폰 적용가'를 붙입니다.",
   "links": {
     "dogdrip:742106458": "https://link.coupang.com/a/jVf3iOo9Ke",
     "dogdrip:741946381": "https://link.coupang.com/a/jVf57MYOnk",
@@ -7,45 +7,47 @@
     "moeum:264433": "https://link.coupang.com/a/jVgaHi9rfo",
     "moeum:264735": "https://link.coupang.com/a/jVgb27CIDI",
     "moeum:264774": "https://link.coupang.com/a/jVgdyT5hT2",
-    "moeum:264746": "https://link.coupang.com/a/jVgf3URKcm"
+    "moeum:264746": "https://link.coupang.com/a/jVgf3URKcm",
+    "moeum:265236": "https://link.coupang.com/a/jVgPs3E7VY",
+    "moeum:265199": "https://link.coupang.com/a/jVgSjoNB6a"
   },
   "overrides": {
     "dogdrip:742106458": {
       "product_name": "르젠 퓨어미스트 4L 가열식 가습기, LZHD-H590, 화이트",
       "price_display": "208,000원",
-      "discount": "28% 할인",
-      "delivery": "무료배송"
+      "discount": "28% 할인"
     },
     "dogdrip:741946381": {
       "product_name": "브리츠 블루투스 스테레오 헤드폰 BT4000 ANC Plus 블랙",
       "price_display": "84,900원",
-      "discount": "74% 할인",
-      "delivery": "무료배송"
+      "discount": "74% 할인"
     },
     "moeum:263362": {
-      "price_display": "18,960원",
       "discount": "쿠폰 적용가",
       "delivery": "로켓프레시"
     },
     "moeum:264433": {
-      "price_display": "6,210원",
-      "discount": "21% 할인",
-      "delivery": "무료배송",
-      "point_line": "300g 두 통 구성으로 장 볼 때 챙겨보기 좋은 가격이에요"
+      "discount": "쿠폰 적용가",
+      "delivery": "무료배송"
     },
     "moeum:264735": {
-      "price_display": "7,660원",
-      "discount": "22% 할인",
+      "discount": "쿠폰 적용가",
       "delivery": "무료배송"
     },
     "moeum:264774": {
       "product_name": "파이 붙이는 유아 아이 키재기 벽 스티커, 기린(옐로우)",
-      "price_display": "3,890원",
       "discount": "83% 할인"
     },
     "moeum:264746": {
-      "product_name": "쿠팡·쿠팡이츠 기프트카드 10,000원",
-      "price_display": "10,000원"
+      "product_name": "쿠팡·쿠팡이츠 기프트카드 10,000원"
+    },
+    "moeum:265236": {
+      "discount": "쿠폰 적용가",
+      "delivery": "로켓프레시"
+    },
+    "moeum:265199": {
+      "discount": "쿠폰 적용가",
+      "delivery": "무료배송"
     }
   }
 }

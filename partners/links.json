@@ -7,7 +7,12 @@
     "moeum:264774": "https://link.coupang.com/a/jVgdyT5hT2",
     "moeum:264746": "https://link.coupang.com/a/jVgf3URKcm",
     "moeum:265236": "https://link.coupang.com/a/jVgPs3E7VY",
-    "moeum:265199": "https://link.coupang.com/a/jVgSjoNB6a"
+    "moeum:265199": "https://link.coupang.com/a/jVgSjoNB6a",
+    "moeum:266220": "https://link.coupang.com/a/jVCPMzwAjk",
+    "moeum:266955": "https://link.coupang.com/a/jVCS42ExDU",
+    "moeum:267152": "https://link.coupang.com/a/jVCWhJ8PyC",
+    "moeum:266708": "https://link.coupang.com/a/jVC3NCsuJM",
+    "moeum:267231": "https://link.coupang.com/a/jVDbhmadIy"
   },
   "overrides": {
     "moeum:263362": {
@@ -52,6 +57,40 @@
       "product_name": "오뚜기 찹쌀 미니도나스 믹스 250g 2개",
       "price_display": "3,980원",
       "original_price": "7,820원",
+      "discount": "쿠폰 적용가",
+      "delivery": "무료배송"
+    },
+    "moeum:266220": {
+      "product_name": "의성군농협 2026년산 햅쌀 바른고을 의성진쌀 백미 상등급, 10kg",
+      "price_display": "25,980원",
+      "original_price": "41,900원",
+      "delivery": "무료배송"
+    },
+    "moeum:266955": {
+      "product_name": "바브키즈 주니어 아동용 주노 코듀로이 팬츠, 13호, 핑크",
+      "price_display": "13,260원",
+      "original_price": "47,800원",
+      "discount": "쿠폰 적용가",
+      "delivery": "무료배송"
+    },
+    "moeum:267152": {
+      "product_name": "동원 미니 돈까스 (냉동), 900g, 2개",
+      "price_display": "9,480원",
+      "original_price": "17,960원",
+      "discount": "쿠폰 적용가",
+      "delivery": "로켓프레시"
+    },
+    "moeum:266708": {
+      "product_name": "에스앤비골든 카레 중간매운맛, 220g, 2개",
+      "price_display": "4,980원",
+      "original_price": "6,930원",
+      "discount": "쿠폰 적용가",
+      "delivery": "무료배송"
+    },
+    "moeum:267231": {
+      "product_name": "청정원 스위트콘 마요소스, 300g, 2개",
+      "price_display": "3,980원",
+      "original_price": "7,960원",
       "discount": "쿠폰 적용가",
       "delivery": "무료배송"
     }

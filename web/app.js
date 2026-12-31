@@ -364,13 +364,6 @@
     } else {
       oc.hidden = true; // 링크 미정 — 허위 링크 금지, 자리만 숨겨 둔다
     }
-
-    var closed = data.counts && typeof data.counts.closed === 'number' ? data.counts.closed : 0;
-    var cc = $('closedCount');
-    if (closed > 0) {
-      cc.textContent = '종료·품절로 보드에서 내려간 특가 ' + closed + '건';
-      cc.hidden = false;
-    }
   }
 
   function init(data) {

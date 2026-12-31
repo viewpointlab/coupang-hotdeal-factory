@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>살림줍줍 특가 보드 — 오늘의 쿠팡 특가</title>
+<meta name="description" content="공개 핫딜 커뮤니티에 올라온 쿠팡 특가만 모아 요일별로 보여주는 살림줍줍 특가 보드. 매일 09·13·18·21시 자동 갱신, 종료·품절 특가는 자동으로 내려갑니다.">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#ff5a36">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="살림줍줍 특가 보드">
+<meta property="og:title" content="살림줍줍 특가 보드 — 오늘의 쿠팡 특가">
+<meta property="og:description" content="쿠팡 특가만 모아서 요일별로 한눈에. 매일 09·13·18·21시 자동 갱신.">
+<meta property="og:url" content="https://salim-hotdeal-board.pages.dev/">
+<meta name="twitter:card" content="summary">
+<link rel="canonical" href="https://salim-hotdeal-board.pages.dev/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebSite","name":"살림줍줍 특가 보드","url":"https://salim-hotdeal-board.pages.dev/","inLanguage":"ko-KR","description":"공개 핫딜 커뮤니티의 쿠팡 특가를 요일별로 보여주는 특가 보드"}
+</script>
+</head>
+<body>
+<div class="app">
+
+  <header class="hero">
+    <div class="hero-row">
+      <h1 class="brand">
+        <span class="brand-mark" aria-hidden="true">줍</span>
+        <span class="brand-text">살림줍줍 <strong>특가 보드</strong></span>
+      </h1>
+      <span class="updated" id="updated" aria-live="polite"></span>
+    </div>
+    <p class="tagline" id="tagline">쿠팡 특가만 모아서 · 요일별로 한눈에</p>
+    <!-- 오픈채팅방 배너 자리: board.openchat_url 이 채워지면 JS가 입장 버튼을 그려 보여줍니다.
+         링크가 아직 없으면(허위 링크 금지) 이 영역은 숨김 상태로 남습니다. -->
+    <div class="openchat" id="openchat" hidden></div>
+  </header>
+
+  <nav class="tabs-wrap" aria-label="요일별 특가">
+    <div class="tabs" role="tablist" id="tabs" aria-label="요일 선택"></div>
+  </nav>
+
+  <main id="main">
+    <div class="day-head" id="dayHead">
+      <span class="day-title" id="dayTitle">불러오는 중…</span>
+      <span class="day-chip" id="dayChip" hidden></span>
+    </div>
+    <p class="day-note" id="dayNote" hidden></p>
+    <section class="cards" id="cards" aria-live="polite" aria-busy="true"></section>
+  </main>
+
+  <footer class="site-footer">
+    <h2 class="ftc-title">공정위 제휴 고지</h2>
+    <p class="ftc" id="ftc">이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
+    <p class="fine">가격·재고·배송 조건은 구매 전에 꼭 다시 확인하세요. 특가는 예고 없이 조기 종료될 수 있어요.</p>
+    <p class="fine" id="closedCount" hidden></p>
+    <p class="fine">출처: 공개 핫딜 커뮤니티 자동 수집 · <a id="repoLink" href="https://github.com/viewpointlab/coupang-hotdeal-factory" target="_blank" rel="noopener">coupang-hotdeal-factory</a></p>
+  </footer>
+</div>
+
+<!-- 하단 고정 공정위 고지 -->
+<div class="ftc-bar" role="note" aria-label="쿠팡 파트너스 제휴 고지">
+  <span id="ftcBar">이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</span>
+</div>
+
+<script src="app.js" defer></script>
+</body>
+</html>

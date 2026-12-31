@@ -1,8 +1,6 @@
 {
-  "_note": "쿠팡 파트너스 링크를 여기 넣으면 그 특가가 보드에 공개됩니다. 키는 딜 id(예: moeum:263362) 또는 원문 글 URL. partners_url 이 없는 특가는 보드에 자동으로 숨겨집니다(남 좋은 일 방지). 공개 data/deals.json 에는 partners_url 만 나가고 원문 출처는 나가지 않습니다. overrides 는 링크 발급 시점(2026-12-31 13:5x KST)에 파트너스·쿠팡 상품 화면에서 확인한 실제 상품명·현재 판매가로 초안 값을 고쳐 쓰는 자리입니다. 초안 가격은 '쿠폰 적용가'인 경우가 많아 그대로 두거나 discount 에 '쿠폰 적용가'를 붙입니다.",
+  "_note": "쿠팡 파트너스 링크를 여기 넣으면 그 특가가 보드에 공개됩니다. 키는 딜 id(예: moeum:263362) 또는 원문 글 URL. partners_url 이 없는 특가는 보드에 자동으로 숨겨집니다(남 좋은 일 방지). 공개 data/deals.json 에는 partners_url 만 나가고 원문 출처는 나가지 않습니다. overrides 는 링크 발급 시점(2026-12-31 13:5x KST)에 파트너스·쿠팡 상품 화면에서 확인한 실제 상품명·현재 판매가·정가(원가)로 초안 값을 고쳐 쓰는 자리입니다. original_price 는 상품 화면의 정가(할인 전 가격)이고, 할인율(%)은 build_site.py 가 round((원가-판매가)/원가*100) 로 계산합니다 — original_price 가 없거나 판매가보다 작거나 같으면 원가·번개 표시를 하지 않습니다. discount 는 '쿠폰 적용가' 같은 안내 문구 전용입니다(퍼센트를 여기에 직접 적지 않습니다). excluded 는 노출에서 뺀 특가 기록입니다(링크를 links 에서 빼면 자동 숨김).",
   "links": {
-    "dogdrip:742106458": "https://link.coupang.com/a/jVf3iOo9Ke",
-    "dogdrip:741946381": "https://link.coupang.com/a/jVf57MYOnk",
     "moeum:263362": "https://link.coupang.com/a/jVf8Nd1kpo",
     "moeum:264433": "https://link.coupang.com/a/jVgaHi9rfo",
     "moeum:264735": "https://link.coupang.com/a/jVgb27CIDI",
@@ -12,42 +10,66 @@
     "moeum:265199": "https://link.coupang.com/a/jVgSjoNB6a"
   },
   "overrides": {
-    "dogdrip:742106458": {
-      "product_name": "르젠 퓨어미스트 4L 가열식 가습기, LZHD-H590, 화이트",
-      "price_display": "208,000원",
-      "discount": "28% 할인"
-    },
-    "dogdrip:741946381": {
-      "product_name": "브리츠 블루투스 스테레오 헤드폰 BT4000 ANC Plus 블랙",
-      "price_display": "84,900원",
-      "discount": "74% 할인"
-    },
     "moeum:263362": {
+      "product_name": "롯데웰푸드 등심통돈까스 (냉동), 300g, 4개",
+      "price_display": "18,960원",
+      "original_price": "26,500원",
       "discount": "쿠폰 적용가",
       "delivery": "로켓프레시"
     },
     "moeum:264433": {
+      "product_name": "청정원 고소한 마요네즈, 300g, 2개",
+      "price_display": "3,980원",
+      "original_price": "7,960원",
       "discount": "쿠폰 적용가",
       "delivery": "무료배송"
     },
     "moeum:264735": {
+      "product_name": "청정원 직화짜장 분말 80g 4개",
+      "price_display": "4,400원",
+      "original_price": "9,920원",
       "discount": "쿠폰 적용가",
       "delivery": "무료배송"
     },
     "moeum:264774": {
       "product_name": "파이 붙이는 유아 아이 키재기 벽 스티커, 기린(옐로우)",
-      "discount": "83% 할인"
+      "price_display": "3,890원",
+      "original_price": "24,000원",
+      "discount": ""
     },
     "moeum:264746": {
-      "product_name": "쿠팡·쿠팡이츠 기프트카드 10,000원"
+      "product_name": "쿠팡·쿠팡이츠 기프트카드 10,000원",
+      "price_display": "10,000원"
     },
     "moeum:265236": {
+      "product_name": "바리스타룰스 에스프레소/로어슈거 라떼, 250ml, 3개",
+      "price_display": "3,820원",
+      "original_price": "6,510원",
       "discount": "쿠폰 적용가",
       "delivery": "로켓프레시"
     },
     "moeum:265199": {
+      "product_name": "오뚜기 찹쌀 미니도나스 믹스 250g 2개",
+      "price_display": "3,980원",
+      "original_price": "7,820원",
       "discount": "쿠폰 적용가",
       "delivery": "무료배송"
+    }
+  },
+  "excluded": {
+    "dogdrip:742106458": {
+      "product_name": "르젠 퓨어미스트 4L 가열식 가습기, LZHD-H590, 화이트",
+      "price_display": "208,000원",
+      "original_url": "https://link.coupang.com/a/jVf3iOo9Ke",
+      "reason": "타 판매자 최저가 162,730원보다 링크 판매가 208,000원이 비쌈 — 신뢰 훼손으로 노출 제외",
+      "excluded_at": "2026-12-31"
+    },
+    "dogdrip:741946381": {
+      "product_name": "브리츠 블루투스 스테레오 헤드폰 BT4000 ANC Plus 블랙",
+      "price_display": "84,900원",
+      "original_url": "https://link.coupang.com/a/jVf57MYOnk",
+      "reason": "타 판매자 최저가 53,280원보다 링크 판매가 84,900원이 비쌈 — 신뢰 훼손으로 노출 제외",
+      "excluded_at": "2026-12-31"
     }
   }
 }

@@ -11,7 +11,9 @@
   1) 수집  : 아카라이브 핫딜 · 개드립 핫딜 · 핫딜모음 RSS · 클리앙 알뜰구매(검색)
   2) 선별  : '쿠팡/로켓/와우/coupang' 포함 글 · 최근 24시간 · 중복(state/seen.json) 제외
              상세 페이지에서 가격·배송비·할인율·품절 여부·상품 URL을 '있는 그대로' 추출
-  3) 초안  : Gemini(gemini-3.5-flash-lite → 자동 폴백)가 상품명·가격/혜택 줄·한 줄 포인트 작성
+             가격대 믹스(price_num·price_bucket): 한 회차 10건을 균형 있게 — 2만 원 이상(본 게임) 6건 우선
+             · 1만~2만 원(중간가) 2건 · 1만 원 이하(미끼) 2건(절대 상한 3건) · 부족분은 있는 만큼만
+  3) 초안  : Gemini(gemini-3.5-flash-lite → 자동 폴백)가 가격대 믹스에 맞는 후보만 골라 상품명·가격/혜택 줄·한 줄 포인트 작성
   4) 조립  : 스크립트가 출처 URL(확인용)·[여기에 쿠팡 파트너스 링크 붙여넣기]·공정위 고지 문구를 붙인다
   5) 검증  : 출처에 없는 숫자(가짜 할인율 등)·과장 표현·URL/제휴 문구를 거른다
   6) 저장  : drafts/YYYY-MM-DD-HH.md · GitHub Issue '[쿠팡 핫딜] YYYY-MM-DD · N건'(당일 이슈에 누적) · state/seen.json
@@ -162,6 +164,209 @@ def fmt_krw(n: int | None, original: str = "") -> str:
     if n is None:
         return ""
     return f"{n:,}원"
+
+
+# --------------------------------------------------------------------------- #
+# 가격대 믹스 — 자동화는 한 회차 10건을 가격대별로 균형 있게(본 게임 6 · 중간가 2 · 미끼 2)
+#   최종 게시 5건(미끼 1 + 2만 원 이상 4)은 사람(클레어·오빠)이 이 10건 중에서 추린다.
+# --------------------------------------------------------------------------- #
+DEFAULT_PRICE_MIX = {
+    "enabled": True,
+    "main_min_krw": 20000,   # 본 게임: 이 가격 이상
+    "bait_max_krw": 10000,   # 미끼 특가: 이 가격 이하
+    "main_target": 6,        # 본 게임(2만 원 이상) 목표 건수
+    "mid_target": 2,         # 중간가(1만~2만 원) 목표 건수
+    "bait_target": 2,        # 미끼(1만 원 이하) 목표 건수
+    "bait_hard_max": 3,      # 다른 구간이 비었을 때 빈자리를 메워도 되는 미끼 절대 상한
+}
+BUCKET_ORDER = {"main": 0, "mid": 1, "bait": 2, "unknown": 3}
+BUCKET_LABEL_KO = {"main": "본 게임 · 2만 원 이상", "mid": "중간가 · 1만~2만 원",
+                   "bait": "미끼 · 1만 원 이하", "unknown": "가격 미상"}
+
+
+def price_mix_cfg(cfg: dict) -> dict:
+    mix = dict(DEFAULT_PRICE_MIX)
+    mix.update(cfg.get("price_mix") or {})
+    return mix
+
+
+def extract_price_num(c: dict) -> int | None:
+    """후보에서 파싱 가능한 가격(원)을 꺼낸다. price_krw·price_num 우선, 없으면 표시 가격/제목에서 파싱."""
+    for key in ("price_krw", "price_num"):
+        v = c.get(key)
+        if isinstance(v, bool):
+            continue
+        if isinstance(v, (int, float)) and v > 0:
+            return int(v)
+        if isinstance(v, str) and v.strip().isdigit():
+            return int(v.strip())
+    for key in ("price_display", "title", "product_name"):
+        p = parse_price_krw(str(c.get(key) or ""))
+        if p:
+            return p
+    return None
+
+
+def price_bucket(price: int | None, mix: dict) -> str:
+    """main(2만 원 이상) / mid(1만~2만 원) / bait(1만 원 이하) / unknown."""
+    if not price or price <= 0:
+        return "unknown"
+    if price >= int(mix.get("main_min_krw", 20000)):
+        return "main"
+    if price <= int(mix.get("bait_max_krw", 10000)):
+        return "bait"
+    return "mid"
+
+
+def _mix_limits(mix: dict, draft_count: int) -> tuple[int, int, int, int]:
+    """(본 게임 목표, 중간가 목표, 미끼 목표, 미끼 절대 상한) — 회차 초안 수에 맞춰 비율을 조정한다."""
+    main_t = max(0, int(mix.get("main_target", 6)))
+    mid_t = max(0, int(mix.get("mid_target", 2)))
+    bait_t = max(0, int(mix.get("bait_target", 2)))
+    bait_hard = max(bait_t, int(mix.get("bait_hard_max", 3)))
+    base = main_t + mid_t + bait_t
+    if draft_count <= 0 or base <= 0:
+        return 0, 0, 0, 0
+    if draft_count != base:
+        # 10건(6·2·2) 기준 비율을 유지한 채 회차 초안 수에 맞춘다
+        scale = draft_count / base
+        bait_t = int(round(bait_t * scale))
+        mid_t = int(round(mid_t * scale))
+        main_t = max(0, draft_count - bait_t - mid_t)
+        bait_hard = max(bait_t, int(round(bait_hard * scale)))
+        if draft_count <= 4:
+            bait_t = min(bait_t, 1)
+            main_t = max(0, draft_count - bait_t - mid_t)
+            bait_hard = max(bait_t, min(bait_hard, 1))
+    return main_t, mid_t, bait_t, max(bait_t, bait_hard)
+
+
+def bucket_counts(drafts: list[dict], by_id: dict[str, dict]) -> dict[str, int]:
+    """초안 목록의 가격대별 건수(main/mid/bait/unknown)."""
+    out = {"main": 0, "mid": 0, "bait": 0, "unknown": 0}
+    for d in drafts:
+        c = by_id.get(d.get("candidate_id")) or {}
+        b = c.get("price_bucket") or "unknown"
+        out[b] = out.get(b, 0) + 1
+    return out
+
+
+def pick_mixed_candidates(deduped: list[dict], candidate_limit: int, draft_count: int, mix: dict,
+                          have: dict[str, int] | None = None) -> list[dict]:
+    """가격대 믹스에 맞춰 Gemini 에 보낼 후보 목록(최대 candidate_limit건)을 고른다.
+
+    순서: 본 게임(≥2만 원, main_target건) → 중간가(1만~2만 원, mid_target건) → 미끼(≤1만 원, bait_target건)
+          → 빈자리 채움(본 게임 예비 → 중간가 예비 → 미끼는 절대 상한까지만)
+          → 예비(검증 탈락·건너뜀 대비: 본 게임 → 중간가, 미끼는 상한 초과 금지)
+    have: 이미 초안으로 뽑힌 가격대별 건수 — 24h→48h 재시도에서도 남은 몫만큼만 고른다.
+    """
+    if not mix.get("enabled", True):
+        return deduped[:candidate_limit]
+    main_t, mid_t, bait_t, bait_hard = _mix_limits(mix, draft_count)
+    have = have or {}
+    main_left = max(0, main_t - have.get("main", 0))
+    mid_left = max(0, mid_t - have.get("mid", 0))
+    bait_left = max(0, bait_t - have.get("bait", 0))
+    bait_hard_left = max(0, bait_hard - have.get("bait", 0))
+    total_left = max(0, draft_count - sum(have.values()))
+    if total_left <= 0:
+        return []
+
+    buckets: dict[str, list[dict]] = {"main": [], "mid": [], "bait": [], "unknown": []}
+    for c in deduped:
+        buckets.setdefault(c.get("price_bucket", "unknown"), []).append(c)
+
+    picked: list[dict] = []
+    picked_ids: set[str] = set()
+    bait_picked = 0
+
+    def take(lst: list[dict], n: int) -> int:
+        got = 0
+        for c in lst:
+            if got >= n or len(picked) >= candidate_limit:
+                break
+            if c["id"] in picked_ids:
+                continue
+            picked.append(c)
+            picked_ids.add(c["id"])
+            got += 1
+        return got
+
+    def take_bait(n: int) -> None:
+        nonlocal bait_picked
+        room = min(n, bait_hard_left - bait_picked)
+        if room > 0:
+            bait_picked += take(buckets["bait"], room)
+
+    take(buckets["main"], min(main_left, total_left))                 # 1) 2만 원 이상 우선
+    take(buckets["mid"], min(mid_left, total_left - len(picked)))     # 2) 1만~2만 원
+    take_bait(min(bait_left, total_left - len(picked)))               # 3) 1만 원 이하 목표만큼
+    take(buckets["main"], total_left - len(picked))                   # 4) 빈자리: 본 게임 예비
+    take(buckets["mid"], total_left - len(picked))                    #    → 중간가 예비
+    take_bait(total_left - len(picked))                               #    → 미끼(절대 상한 안에서)
+    take(buckets["main"], candidate_limit - len(picked))              # 5) 검증 대비 예비 후보
+    take(buckets["mid"], candidate_limit - len(picked))
+    take(buckets["unknown"], candidate_limit - len(picked))
+    return picked[:candidate_limit]
+
+
+def select_mixed_drafts(ok: list[dict], by_id: dict[str, dict], draft_count: int, mix: dict,
+                        have: dict[str, int] | None = None) -> list[dict]:
+    """검증을 통과한 초안 중 가격대 믹스 규칙으로 이번 회차에 쓸 것만 고른다.
+
+    - 본 게임(≥2만 원) main_target(6)건 → 중간가(1만~2만 원) mid_target(2)건 → 미끼(≤1만 원) bait_target(2)건
+    - 모자라면 빈자리를 본 게임 예비 → 중간가 예비 → 미끼(절대 상한 bait_hard_max 안에서) 순으로 채운다
+    - 어떤 구간이든 후보가 없으면 억지로 만들지 않는다
+    - 정렬: 2만 원 이상 먼저 → 중간가 → 미끼, 같은 구간은 후보 순서
+    """
+    have = have or {}
+    total_left = max(0, draft_count - sum(have.values()))
+    if total_left <= 0:
+        return []
+    order = {cid: i for i, cid in enumerate(by_id)}
+    if not mix.get("enabled", True):
+        return sorted(ok[:total_left], key=lambda d: order.get(d["candidate_id"], 999))
+
+    main_t, mid_t, bait_t, bait_hard = _mix_limits(mix, draft_count)
+    main_left = max(0, main_t - have.get("main", 0))
+    mid_left = max(0, mid_t - have.get("mid", 0))
+    bait_left = max(0, bait_t - have.get("bait", 0))
+    bait_hard_left = max(0, bait_hard - have.get("bait", 0))
+
+    groups: dict[str, list[dict]] = {"main": [], "mid": [], "bait": [], "unknown": []}
+    for d in ok:
+        c = by_id.get(d.get("candidate_id")) or {}
+        groups.setdefault(c.get("price_bucket", "unknown"), []).append(d)
+
+    chosen: list[dict] = []
+    chosen_ids: set[str] = set()
+
+    def take(lst: list[dict], n: int) -> None:
+        got = 0
+        for d in lst:
+            if got >= n or len(chosen) >= total_left:
+                break
+            if d["candidate_id"] in chosen_ids:
+                continue
+            chosen.append(d)
+            chosen_ids.add(d["candidate_id"])
+            got += 1
+
+    take(groups["main"], main_left)                                   # 1) 본 게임 우선 6건
+    take(groups["mid"], min(mid_left, total_left - len(chosen)))      # 2) 중간가 2건
+    take(groups["bait"], min(bait_left, total_left - len(chosen), bait_hard_left))  # 3) 미끼 목표 2건
+    take(groups["main"], total_left - len(chosen))                    # 4) 빈자리: 본 게임 예비
+    take(groups["mid"], total_left - len(chosen))                     #    → 중간가 예비
+    bait_used = sum(1 for d in chosen
+                    if (by_id.get(d["candidate_id"]) or {}).get("price_bucket") == "bait")
+    take(groups["bait"], min(bait_hard_left - bait_used, total_left - len(chosen)))  # → 미끼(절대 상한)
+    take(groups["unknown"], total_left - len(chosen))
+
+    chosen.sort(key=lambda d: (
+        BUCKET_ORDER.get((by_id.get(d["candidate_id"]) or {}).get("price_bucket", "unknown"), 3),
+        order.get(d["candidate_id"], 999),
+    ))
+    return chosen
 
 
 DISC_RE = re.compile(r"(\d{1,2}(?:\.\d+)?\s*%\s*(?:할인|OFF|off|Off|↓|세일))")
@@ -758,6 +963,7 @@ def call_gemini(api_key: str, models: list[str], system_text: str, user_text: st
 def build_user_prompt(candidates: list[dict], date_str: str) -> str:
     lines = [f"오늘 날짜(한국시간): {date_str}", f"후보 {len(candidates)}건:", ""]
     for i, c in enumerate(candidates, 1):
+        bucket = c.get("price_bucket", "unknown")
         lines += [
             f"[후보 {i}]",
             f"id: {c['id']}",
@@ -765,6 +971,8 @@ def build_user_prompt(candidates: list[dict], date_str: str) -> str:
             f"title: {c.get('title', '')}",
             f"product_name: {c.get('product_name', '')}",
             f"price: {c.get('price_display', '') or '(없음)'}",
+            f"price_num: {c.get('price_num') or '(없음)'}",
+            f"price_bucket: {bucket} ({BUCKET_LABEL_KO.get(bucket, '')})",
             f"delivery: {c.get('delivery', '') or '(없음)'}",
             f"discount: {c.get('discount', '') or '(없음)'}",
             f"community: {c.get('community', '') or c.get('source', '')}",
@@ -869,12 +1077,16 @@ def validate_drafts(cfg: dict, by_id: dict[str, dict], drafts: list[dict]) -> tu
 # --------------------------------------------------------------------------- #
 def draft_block(i: int, d: dict, c: dict, for_issue: bool = False) -> str:
     L: list[str] = []
-    L.append(f"## {i}. {d['product_name']} — {c.get('price_display', '')}")
+    bucket = c.get("price_bucket") or ""
+    tag = f"{BUCKET_LABEL_KO.get(bucket, '')}" if bucket else ""
+    head = f"## {i}. " + (f"[{tag}] " if tag else "") + f"{d['product_name']} — {c.get('price_display', '')}"
+    L.append(head)
     L.append("")
     meta = [
         f"출처: {c.get('source_label', '')}",
         f"게시: {c.get('posted_display', '')}",
         f"가격: {c.get('price_display', '') or '-'}",
+        f"가격대: {tag or '-'}",
         f"배송: {c.get('delivery', '') or '-'}",
         f"할인: {c.get('discount', '') or '-'}",
         f"품절/종료: {'예' if c.get('sold_out') else '아니오'}",
@@ -905,6 +1117,8 @@ def draft_block(i: int, d: dict, c: dict, for_issue: bool = False) -> str:
             "posted_display": c.get("posted_display", ""),
             "source_label": c.get("source_label", ""),
             "price_display": c.get("price_display", ""),
+            "price_num": c.get("price_num"),
+            "price_bucket": bucket,
             "delivery": c.get("delivery", ""),
             "discount": c.get("discount", ""),
             "sold_out": bool(c.get("sold_out")),
@@ -922,6 +1136,8 @@ def render_draft_file(date_str: str, hour_str: str, drafts: list[dict], by_id: d
     L.append(f"# 🛒 쿠팡 핫딜 복붙 초안 — {date_str} {hour_str}:00 KST")
     L.append("")
     L.append("> 공개 핫딜 커뮤니티에 올라온 쿠팡 특가만 모아 만든 **수동 게시용** 초안입니다. 자동 발송은 하지 않습니다.")
+    L.append("> 자동화가 가격대 믹스로 고른 초안입니다(2만 원 이상 먼저, 1만 원 이하 미끼는 상한 있음). "
+             "이 중 최종 게시할 **5건(미끼 1 + 2만 원 이상 4)**을 골라 파트너스 링크를 붙여넣으세요.")
     L.append(f"> 수집 {stats['collected']}건 · 후보 {stats['candidates']}건 검토 · 초안 {len(drafts)}건 · "
              f"모델 `{stats['model']}` · 최근 {stats['window_hours']}시간")
     L.append("")
@@ -944,6 +1160,8 @@ def render_draft_file(date_str: str, hour_str: str, drafts: list[dict], by_id: d
 ISSUE_HEADER = (
     "# 🛒 쿠팡 핫딜 복붙 초안 — {date} (KST)\n\n"
     "> 공개 핫딜 커뮤니티의 쿠팡 특가를 모아 만든 **수동 게시용** 초안입니다. 자동 발송하지 않습니다.\n"
+    "> 자동화가 가격대 믹스로 고른 초안입니다(2만 원 이상 먼저, 1만 원 이하 미끼는 상한 있음). "
+    "이 중 최종 게시할 **5건(미끼 1 + 2만 원 이상 4)**을 골라 붙여넣으세요.\n"
     "> 복붙 본문의 `[여기에 쿠팡 파트너스 링크 붙여넣기]` 자리에 본인 파트너스 링크를 넣어 오픈채팅방에 붙여넣으세요.\n"
     "> 공정위 문구가 함께 들어 있습니다. 가격·재고는 구매 전에 꼭 다시 확인하세요.\n\n"
 )
@@ -1014,6 +1232,8 @@ def create_or_update_issue(token: str, repo: str, date_str: str, new_drafts: lis
             "posted_display": c.get("posted_display", ""),
             "source_label": c.get("source_label", ""),
             "price_display": c.get("price_display", ""),
+            "price_num": c.get("price_num"),
+            "price_bucket": c.get("price_bucket", ""),
             "delivery": c.get("delivery", ""),
             "discount": c.get("discount", ""),
             "sold_out": bool(c.get("sold_out")),
@@ -1025,6 +1245,8 @@ def create_or_update_issue(token: str, repo: str, date_str: str, new_drafts: lis
         merged_by_id[rec["id"]] = rec
 
     # 이슈 본문은 draft_block 의 입력 형태로 다시 만든다.
+    # 가격대 순서: 2만 원 이상(main) 먼저 → 중간가(mid) → 미끼(bait)
+    merged.sort(key=lambda r: BUCKET_ORDER.get(r.get("price_bucket") or "", 3))
     pseudo_by_id = {}
     pseudo_drafts = []
     for rec in merged:
@@ -1033,6 +1255,7 @@ def create_or_update_issue(token: str, repo: str, date_str: str, new_drafts: lis
             "id": cid,
             "source_url": rec["source_url"], "posted_display": rec["posted_display"],
             "source_label": rec["source_label"], "price_display": rec["price_display"],
+            "price_num": rec.get("price_num"), "price_bucket": rec.get("price_bucket", ""),
             "delivery": rec.get("delivery", ""), "discount": rec.get("discount", ""),
             "sold_out": rec.get("sold_out", False), "meta": rec.get("meta", ""),
         }
@@ -1154,13 +1377,14 @@ def main(argv: list[str] | None = None) -> int:
     now = datetime.now(KST)
     date_str = args.date or now.strftime("%Y-%m-%d")
     hour_str = now.strftime("%H")
-    draft_count = args.drafts if args.drafts is not None else int(os.environ.get("DRAFT_LIMIT") or cfg.get("draft_count", 3))
-    candidate_limit = args.candidates or int(cfg.get("candidate_limit", 8))
+    draft_count = args.drafts if args.drafts is not None else int(os.environ.get("DRAFT_LIMIT") or cfg.get("draft_count", 10))
+    candidate_limit = args.candidates or int(cfg.get("candidate_limit", 14))
+    mix = price_mix_cfg(cfg)
     dry_run = args.dry_run or os.environ.get("DRY_RUN", "").lower() in ("1", "true", "yes")
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     models = list(cfg.get("models") or ["gemini-3.5-flash-lite"])
     system_text = (ROOT / cfg.get("prompt_file", "prompts/hotdeal_ko.md")).read_text(encoding="utf-8")
-    system_text = system_text.replace("{{DATE}}", date_str)
+    system_text = system_text.replace("{{DATE}}", date_str).replace("{{DRAFT_COUNT}}", str(draft_count))
 
     seen_path = ROOT / "state" / "seen.json"
     seen = load_seen(seen_path)
@@ -1238,7 +1462,12 @@ def main(argv: list[str] | None = None) -> int:
 
         # 최신순 (동시각은 우선순위)
         deduped.sort(key=lambda c: (_neg_ts(c.get("posted_at")), SOURCE_PRIORITY.get(c["source_group"], 9)))
-        candidates = deduped[:candidate_limit]
+        # 가격대 믹스용: 파싱 가능한 가격(price_num)과 버킷(main/mid/bait)을 붙인다
+        for c in deduped:
+            c["price_num"] = extract_price_num(c)
+            c["price_bucket"] = price_bucket(c["price_num"], mix)
+        have_counts = bucket_counts(final_drafts, final_by_id)
+        candidates = pick_mixed_candidates(deduped, candidate_limit, draft_count, mix, have=have_counts)
         if not candidates:
             final_skipped.extend(skipped_this)
             log(f"최근 {window_hours}h: 새 후보 없음 (제외 {len(skipped_this)}건)")
@@ -1248,11 +1477,16 @@ def main(argv: list[str] | None = None) -> int:
         for c in candidates:
             final_by_id[c["id"]] = c
         log("후보: " + " | ".join(
-            f"{c['source_group']}:{(c.get('product_name') or c['title'])[:35]}({c.get('price_display')})" for c in candidates))
+            f"{c['source_group']}:{(c.get('product_name') or c['title'])[:35]}"
+            f"({c.get('price_display')},{c.get('price_bucket')})" for c in candidates))
+        log("가격대 선택: " + " · ".join(
+            f"{BUCKET_LABEL_KO.get(b, b)} {sum(1 for c in candidates[:draft_count] if c.get('price_bucket') == b)}건"
+            for b in ("main", "mid", "bait", "unknown")) + f" (예비 {max(0, len(candidates) - draft_count)}건)")
 
         if dry_run:
             for c in candidates:
                 log(f"  - [{c['id']}] {c.get('product_name')} / {c.get('price_display')} / "
+                    f"[{c.get('price_bucket')}·{c.get('price_num')}원] / "
                     f"{c.get('delivery') or '-'} / {c.get('discount') or '-'} / {c.get('posted_display')} / "
                     f"{c['source_url']} / product={c.get('product_url') or '-'}")
                 log(f"    excerpt: {(c.get('excerpt') or '')[:200]}")
@@ -1271,12 +1505,18 @@ def main(argv: list[str] | None = None) -> int:
         log(f"Gemini 모델: {used_model} · 초안 {len(result.get('drafts') or [])}건 · 건너뜀 {len(result.get('skipped') or [])}건")
 
         by_id = {c["id"]: c for c in candidates}
-        remaining = max(0, draft_count - len(final_drafts))
         drafts = list(result.get("drafts") or [])
         drafts.sort(key=lambda d: next((i for i, c in enumerate(candidates) if c["id"] == d.get("candidate_id")), 999))
-        drafts = drafts[:remaining]
 
-        ok, rejected = validate_drafts(cfg, by_id, drafts)
+        ok_all, rejected = validate_drafts(cfg, by_id, drafts)
+        # 가격대 믹스: 검증 통과분 중 본 게임(2만 원 이상) 우선 → 중간가 → 미끼(상한) 순으로 골라 정렬
+        ok = select_mixed_drafts(ok_all, by_id, draft_count, mix, have=have_counts)
+        picked_ids = {d["candidate_id"] for d in ok}
+        dropped = [d for d in ok_all if d["candidate_id"] not in picked_ids]
+        log("초안 가격대: " + " · ".join(
+            f"{BUCKET_LABEL_KO.get(b, b)} {n}건" for b, n in (
+                (b, sum(1 for d in ok if (by_id.get(d["candidate_id"]) or {}).get("price_bucket") == b))
+                for b in ("main", "mid", "bait", "unknown"))) + f" → 합계 {len(ok)}건")
         skipped = []
         for s in result.get("skipped") or []:
             cid = str(s.get("candidate_id") or "").strip()
@@ -1284,6 +1524,8 @@ def main(argv: list[str] | None = None) -> int:
                 skipped.append((cid, f"LLM 건너뜀: {s.get('reason') or '-'}"))
         for cid, reason in rejected:
             skipped.append((cid, f"검증 탈락: {reason}"))
+        for d in dropped:
+            skipped.append((d["candidate_id"], "가격대 믹스 유지로 이번 회차 보류(예비)"))
         skipped.extend(skipped_this)
         final_skipped.extend(skipped)
 
@@ -1313,6 +1555,10 @@ def main(argv: list[str] | None = None) -> int:
             log("최근 범위에 새 쿠팡 특가가 없습니다.")
         return 0
 
+    # 최종 초안도 가격대 순서: 2만 원 이상(main) 먼저 → 중간가 → 미끼
+    final_drafts.sort(key=lambda d: BUCKET_ORDER.get(
+        (final_by_id.get(d["candidate_id"]) or {}).get("price_bucket", "unknown"), 3))
+
     if not final_drafts:
         log("이번 실행에는 새 초안이 없습니다. (새 특가 없음 또는 전부 제외)")
         return 0
@@ -1339,7 +1585,9 @@ def main(argv: list[str] | None = None) -> int:
     print("\n" + "=" * 70)
     for i, d in enumerate(final_drafts, 1):
         c = final_by_id[d["candidate_id"]]
-        print(f"\n[초안 {i}] {d['product_name']}  ({d['_chars']}자)  ← {c['source_url']} ({c.get('posted_display')})")
+        tag = BUCKET_LABEL_KO.get(c.get("price_bucket", "unknown"), "")
+        print(f"\n[초안 {i}] [{tag}] {d['product_name']} — {c.get('price_display', '')}  ({d['_chars']}자)  "
+              f"← {c['source_url']} ({c.get('posted_display')})")
         print("-" * 70)
         print(d["body"])
     return 0

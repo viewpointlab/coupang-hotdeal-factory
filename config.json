@@ -3,8 +3,17 @@
   "timezone": "Asia/Seoul",
   "window_hours": 24,
   "fallback_window_hours": 48,
-  "candidate_limit": 8,
-  "draft_count": 3,
+  "candidate_limit": 14,
+  "draft_count": 10,
+  "price_mix": {
+    "enabled": true,
+    "main_min_krw": 20000,
+    "bait_max_krw": 10000,
+    "main_target": 6,
+    "mid_target": 2,
+    "bait_target": 2,
+    "bait_hard_max": 3
+  },
   "max_body_chars": 900,
   "prompt_file": "prompts/hotdeal_ko.md",
   "models": [

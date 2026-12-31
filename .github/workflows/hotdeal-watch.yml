@@ -5,8 +5,8 @@ on:
   workflow_dispatch:
     inputs:
       limit:
-        description: "draft count (empty=config)"
-        default: ""
+        description: "draft count (default 10 = config.draft_count)"
+        default: "10"
       dry_run:
         description: "collect only"
         type: boolean

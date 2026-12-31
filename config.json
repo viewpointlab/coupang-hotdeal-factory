@@ -1,0 +1,57 @@
+{
+  "factory_name": "쿠팡 핫딜 감시 → 오픈채팅방 복붙 초안",
+  "timezone": "Asia/Seoul",
+  "window_hours": 24,
+  "fallback_window_hours": 48,
+  "candidate_limit": 8,
+  "draft_count": 3,
+  "max_body_chars": 900,
+  "prompt_file": "prompts/hotdeal_ko.md",
+  "models": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash",
+    "gemini-flash-lite-latest"
+  ],
+  "keyword_include": ["쿠팡", "로켓", "와우", "coupang"],
+  "soldout_keywords": ["품절", "판매종료", "판매 종료", "종료됨", "마감", "sold out", "soldout"],
+  "claim_words": [
+    "역대 최저",
+    "역대최저",
+    "최저가 보장",
+    "최저가보장",
+    "완판",
+    "품절 임박",
+    "품절임박",
+    "한정수량",
+    "한정 수량",
+    "무조건",
+    "보장",
+    "100%"
+  ],
+  "sources": {
+    "arca": {
+      "enabled": true,
+      "name": "아카라이브 핫딜",
+      "list_url": "https://arca.live/b/hotdeal",
+      "pages": 2
+    },
+    "dogdrip": {
+      "enabled": true,
+      "name": "개드립 핫딜",
+      "list_url": "https://www.dogdrip.net/hotdeal"
+    },
+    "hotdealmoeum": {
+      "enabled": true,
+      "name": "핫딜모음",
+      "rss_url": "https://hotdealmoeum.com/rss.xml",
+      "max_details": 12
+    },
+    "clien": {
+      "enabled": true,
+      "name": "클리앙 알뜰구매",
+      "search_url": "https://www.clien.net/service/search",
+      "queries": ["쿠팡", "로켓", "와우"]
+    }
+  },
+  "seen_limit": 500
+}

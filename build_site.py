@@ -15,6 +15,8 @@ drafts/*.md (쿠팡 핫딜 공장이 매 실행마다 남기는 초안)을 읽�
       - 라이브 재확인(기본 켜짐): 원문/중계 페이지가 404·410 이거나 재고 OutOfStock 표시
       → closed 로 판정한다.
   · closed 특가는 data/deals.json 의 "deals"(보드 노출 목록)에서 빠지고 "closed" 에 기록만 남긴다.
+  · 원가(original_price)·할인율(discount_pct): partners/links.json overrides 에서 확인된
+    원가가 판매가보다 클 때만 계산한다 — round((원가-판매가)/원가*100). 없거나 판매가 이하면 표시 안 함.
   · 제휴 링크: partners/links.json 에 링크를 넣으면 그 특가의 partners_url 이 채워진다.
     partners_url 이 있는 active 특가만 보드에 노출한다(링크 없는 특가는 자동 숨김 — 남 좋은 일 방지).
   · 공개본(data/deals.json)에는 출처(원문 URL·커뮤니티명·상품 URL·초안 경로)를 넣지 않는다.
@@ -73,6 +75,7 @@ DEFAULT_BOARD = {
 # 공개 보드(data/deals.json)에 넣는 필드 — 출처 관련(source_url·source_label·product_url·draft·id)은 제외
 PUBLIC_DEAL_FIELDS = (
     "product_name", "price_display", "price_krw", "price_bucket",
+    "original_price_krw", "original_price_display", "discount_pct",
     "point_line", "delivery", "discount",
     "posted_at", "posted_display", "date", "weekday", "weekday_num",
     "status", "partners_url", "badge", "meta",
@@ -106,6 +109,16 @@ def parse_price_krw(s: str) -> int | None:
         return int(round(float(m.group(1)) * 10000))
     m = re.search(r"(\d{3,})", t)
     return int(m.group(1)) if m else None
+
+
+def pct_discount(original_krw: int | None, sale_krw: int | None) -> int | None:
+    """할인율(%) = round((원가 - 판매가) / 원가 * 100). 원가가 없거나 판매가보다
+    크지 않으면 None — 할인율을 지어내지 않는다."""
+    if not original_krw or not sale_krw:
+        return None
+    if original_krw <= sale_krw:
+        return None
+    return int((original_krw - sale_krw) / original_krw * 100 + 0.5)
 
 
 def parse_posted_kst(s: str) -> datetime | None:
@@ -249,6 +262,7 @@ def parse_draft_file(path: Path) -> list[dict]:
             "id": deal_id,
             "product_name": product_name,
             "price_display": price_display,
+            "original_price": _clean(rec.get("original_price")),
             "price_line": _clean(rec.get("price_line")) or price_from_body,
             "point_line": point_line,
             "delivery": delivery,
@@ -318,11 +332,21 @@ def normalise(raw: dict, cfg: dict) -> dict:
         else:
             bucket = "mid"
 
+    # 원가(할인 전 정가)는 검증된 값이 있을 때만 — 없거나 판매가 이하면 원가·번개·할인율을 내보내지 않는다.
+    original_price_krw = parse_price_krw(raw.get("original_price", ""))
+    discount_pct = pct_discount(original_price_krw, price_krw)
+    if discount_pct is None:
+        original_price_krw = None
+    original_price_display = f"{original_price_krw:,}원" if original_price_krw else ""
+
     deal = {
         "id": raw["id"],
         "product_name": raw["product_name"],
         "price_display": raw.get("price_display", ""),
         "price_krw": price_krw,
+        "original_price_krw": original_price_krw,
+        "original_price_display": original_price_display,
+        "discount_pct": discount_pct,
         "price_bucket": bucket,
         "point_line": raw.get("point_line", ""),
         "delivery": raw.get("delivery", ""),
@@ -534,7 +558,7 @@ def build(args) -> int:
         n_ov = 0
         for did, ov in overrides.items():
             if did in raw_by_id and isinstance(ov, dict):
-                for key in ("product_name", "price_display", "discount", "delivery", "point_line"):
+                for key in ("product_name", "price_display", "original_price", "discount", "delivery", "point_line"):
                     val = _clean(ov.get(key))
                     if val:
                         raw_by_id[did][key] = val
@@ -657,7 +681,8 @@ def build(args) -> int:
     log(f"[write] data/deals.json — 공개 {len(active)} · 숨김(링크 없음) {len(hidden)} · closed {len(closed)} · today {today}({WEEKDAYS[today_dt.weekday()]})")
     log(f"[write] dist/ — index.html · styles.css · app.js · favicon.svg · data/deals.json")
     for d in active:
-        log(f"  · [{d.get('price_bucket')}] {d['product_name']}  {d['price_display']}  {d['partners_url']}")
+        pct = f"  ({d['discount_pct']}% 할인 ← 원가 {d['original_price_display']})" if d.get("discount_pct") else ""
+        log(f"  · [{d.get('price_bucket')}] {d['product_name']}  {d['price_display']}{pct}  {d['partners_url']}")
     for d in hidden:
         log(f"  (숨김) {d['product_name']}  {d['price_display']} — 제휴 링크 없음")
     for d in closed:

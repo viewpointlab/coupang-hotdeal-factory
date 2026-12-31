@@ -1,0 +1,48 @@
+name: coupang-hotdeal-watch
+on:
+  schedule:
+    - cron: "0 0,4,9,12 * * *"  # 09:00,13:00,18:00,21:00 KST
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "draft count (empty=config)"
+        default: ""
+      dry_run:
+        description: "collect only"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: coupang-hotdeal-watch
+  cancel-in-progress: false
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Collect hotdeals -> drafts
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DRAFT_LIMIT: ${{ inputs.limit }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: python fetch_hotdeals.py
+      - name: Commit drafts & state
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A drafts state 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "no change"
+          else
+            git commit -m "hotdeals: $(TZ=Asia/Seoul date '+%F %H:%M')"
+            git push
+          fi

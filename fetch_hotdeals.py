@@ -905,6 +905,10 @@ def draft_block(i: int, d: dict, c: dict, for_issue: bool = False) -> str:
             "posted_display": c.get("posted_display", ""),
             "source_label": c.get("source_label", ""),
             "price_display": c.get("price_display", ""),
+            "delivery": c.get("delivery", ""),
+            "discount": c.get("discount", ""),
+            "sold_out": bool(c.get("sold_out")),
+            "meta": c.get("meta", ""),
         }
         rec_json = json.dumps(rec, ensure_ascii=False).replace("--", "\\u002d\\u002d")
         L.append(f"<!-- deal-data:{rec_json} -->")
@@ -1008,6 +1012,10 @@ def create_or_update_issue(token: str, repo: str, date_str: str, new_drafts: lis
             "posted_display": c.get("posted_display", ""),
             "source_label": c.get("source_label", ""),
             "price_display": c.get("price_display", ""),
+            "delivery": c.get("delivery", ""),
+            "discount": c.get("discount", ""),
+            "sold_out": bool(c.get("sold_out")),
+            "meta": c.get("meta", ""),
         }
         if rec["id"] in merged_by_id:
             continue
@@ -1020,8 +1028,11 @@ def create_or_update_issue(token: str, repo: str, date_str: str, new_drafts: lis
     for rec in merged:
         cid = rec["id"]
         pseudo_by_id[cid] = {
+            "id": cid,
             "source_url": rec["source_url"], "posted_display": rec["posted_display"],
             "source_label": rec["source_label"], "price_display": rec["price_display"],
+            "delivery": rec.get("delivery", ""), "discount": rec.get("discount", ""),
+            "sold_out": rec.get("sold_out", False), "meta": rec.get("meta", ""),
         }
         pseudo_drafts.append({
             "candidate_id": cid, "product_name": rec["product_name"],

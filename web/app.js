@@ -154,7 +154,8 @@
   function drawPriceArrow(block) {
     var svg = block.querySelector('.price-arrow-svg');
     var orig = block.querySelector('.price-orig');
-    var sale = block.querySelector('.price-sale');
+    // 할인가 숫자만(.price-deal) 잰다 — 오른쪽에 붙는 -OO% 는 화살표 기준에서 뺀다
+    var sale = block.querySelector('.price-deal');
     if (!svg || !orig || !sale) return;
     var w = block.offsetWidth;
     var h = block.offsetHeight;
@@ -221,10 +222,9 @@
     var pct = (typeof d.discount_pct === 'number' && d.discount_pct > 0) ? d.discount_pct : null;
     var hasDiscount = !!(saleKrw && origKrw && origKrw > saleKrw && pct);
 
-    // 상품명 + 바로 옆에 OO% 할인 배지 (이름이 길면 배지는 첫 줄 오른쪽 옆에)
+    // 상품명만 (할인율 배지는 상품명 옆에서 빼고 할인가 옆으로 옮겼다)
     var nameEl = el('h3', 'card-name');
     nameEl.appendChild(el('span', 'card-name-text', d.product_name || '상품명 없음'));
-    if (hasDiscount) nameEl.appendChild(el('span', 'discount-badge', pct + '% 할인'));
     card.appendChild(nameEl);
 
     if (hasDiscount) {
@@ -234,9 +234,13 @@
       var orig = el('div', 'price-orig');
       orig.appendChild(el('span', 'price-orig-num', origKrw.toLocaleString('ko-KR') + '원'));
       block.appendChild(orig);
+      // 할인가 줄: 할인가 숫자(.price-deal) + 바로 오른쪽에 -OO% 크게(.price-discount)
       var sale = el('div', 'price-sale');
-      sale.appendChild(el('span', 'price-sale-num', saleKrw.toLocaleString('ko-KR')));
-      sale.appendChild(el('span', 'price-sale-won', '원'));
+      var deal = el('span', 'price-deal');
+      deal.appendChild(el('span', 'price-sale-num', saleKrw.toLocaleString('ko-KR')));
+      deal.appendChild(el('span', 'price-sale-won', '원'));
+      sale.appendChild(deal);
+      sale.appendChild(el('span', 'price-discount', '-' + pct + '%'));
       block.appendChild(sale);
       block.appendChild(buildPriceArrow());
       card.appendChild(block);

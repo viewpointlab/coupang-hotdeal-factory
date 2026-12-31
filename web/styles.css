@@ -136,16 +136,8 @@ a { color: inherit; }
 .badge-source { background: var(--badge-src-bg); color: var(--badge-src-ink); }
 .badge-partner { background: var(--accent-soft); color: var(--accent-ink); }
 .card-time { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.card-name { margin: 0; display: flex; align-items: flex-start; gap: 8px; font-size: 16px; font-weight: 700; line-height: 1.4; }
-.card-name-text { flex: 0 1 auto; min-width: 0; }
-/* 상품명 바로 옆 OO% 할인 배지 */
-.discount-badge {
-  flex: 0 0 auto; display: inline-flex; align-items: center; margin-top: 1px; padding: 3px 9px; border-radius: 9px;
-  background: linear-gradient(135deg, #ff5a36 0%, #e53935 100%); color: #fff;
-  font-size: 13px; font-weight: 800; line-height: 1.25; letter-spacing: -0.02em;
-  white-space: nowrap; font-variant-numeric: tabular-nums;
-  box-shadow: 0 3px 10px rgba(229, 57, 53, .28);
-}
+.card-name { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.4; }
+.card-name-text { display: block; min-width: 0; }
 .card-price { margin: 0; display: flex; align-items: baseline; gap: 2px; }
 .price-num { font-size: 30px; font-weight: 900; letter-spacing: -0.035em; line-height: 1.12; color: var(--price-sale); font-variant-numeric: tabular-nums; }
 .price-won { font-size: 16px; font-weight: 800; color: var(--price-sale); }
@@ -164,9 +156,15 @@ a { color: inherit; }
 .price-arrow-svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 .arrow-line { fill: none; stroke: var(--price-deal); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
 .arrow-head { fill: var(--price-deal); }
-.price-sale { display: flex; align-items: baseline; gap: 2px; line-height: 1.12; margin-top: 22px; }
+/* 할인가 줄 — 할인가 숫자 + 바로 오른쪽에 -OO% 크게 (한 줄 고정, 넘침·줄바꿈 없음) */
+.price-sale { display: flex; align-items: baseline; flex-wrap: nowrap; gap: 10px; line-height: 1.12; margin-top: 22px; white-space: nowrap; }
+.price-deal { display: inline-flex; align-items: baseline; gap: 2px; flex: 0 0 auto; }
 .price-sale-num { font-size: 33px; font-weight: 900; letter-spacing: -0.035em; color: var(--price-deal); font-variant-numeric: tabular-nums; }
 .price-sale-won { font-size: 17px; font-weight: 800; color: var(--price-deal); }
+.price-discount {
+  flex: 0 0 auto; font-size: 32px; font-weight: 900; line-height: 1; letter-spacing: -0.03em;
+  color: var(--price-deal); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
 .price-text { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
 .card-point { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
 .card-tags { display: flex; flex-wrap: wrap; gap: 6px; }

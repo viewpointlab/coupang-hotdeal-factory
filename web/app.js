@@ -130,17 +130,76 @@
   }
 
   /* ---------- 카드 ---------- */
-  /* 원가 취소선 끝에서 할인가로 꺾여 내려오는 Z자 번개 화살표 (인라인 SVG, 장식) */
-  function buildZapArrow() {
-    var wrap = el('div', 'price-arrow');
-    wrap.setAttribute('aria-hidden', 'true');
-    wrap.innerHTML =
-      '<svg class="zap-svg" viewBox="0 0 36 42" width="30" height="35" aria-hidden="true" focusable="false">' +
-        '<path class="zap-stroke zap-glow" d="M29 5 H8 L28 23 H13 L22 36" />' +
-        '<path class="zap-stroke zap-core" d="M29 5 H8 L28 23 H13 L22 36" />' +
-        '<path class="zap-head" d="M24.8 41 L15.8 36.6 L24.7 30.6 Z" />' +
-      '</svg>';
-    return wrap;
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+
+  /* 가격 블록에 겹쳐 그리는 한 획 빨간 화살표 (장식, aria-hidden).
+     원가 왼쪽 위에서 오른쪽 아래로 대각선 관통(취소선) → 오른쪽 끝에서 왼쪽 아래로 꺾어
+     할인가 중앙~오른쪽 위를 향해 꽂힌다. 선 좌표는 글자 폭을 재서 drawPriceArrow 가 채운다. */
+  function buildPriceArrow() {
+    var svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'price-arrow-svg');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    var line = document.createElementNS(SVG_NS, 'path');
+    line.setAttribute('class', 'arrow-line');
+    svg.appendChild(line);
+    var head = document.createElementNS(SVG_NS, 'path');
+    head.setAttribute('class', 'arrow-head');
+    svg.appendChild(head);
+    return svg;
+  }
+
+  function round1(n) { return Math.round(n * 10) / 10; }
+
+  function drawPriceArrow(block) {
+    var svg = block.querySelector('.price-arrow-svg');
+    var orig = block.querySelector('.price-orig');
+    var sale = block.querySelector('.price-sale');
+    if (!svg || !orig || !sale) return;
+    var w = block.offsetWidth;
+    var h = block.offsetHeight;
+    if (!w || !h) return;
+    var oL = orig.offsetLeft, oT = orig.offsetTop, oW = orig.offsetWidth, oH = orig.offsetHeight;
+    var sL = sale.offsetLeft, sT = sale.offsetTop, sW = sale.offsetWidth;
+
+    // ① 원가 왼쪽 위 → 오른쪽 끝 아래로 비스듬히 관통(취소선)
+    var x0 = oL - 1;
+    var y0 = oT + oH * 0.10;
+    var vx = oL + oW + 5;
+    var vy = oT + oH * 0.90;
+    // ② 꺾임 — 할인가 중앙~오른쪽 위를 향해 왼쪽 아래로
+    var tx = sL + sW * 0.62;
+    var ty = sT - 2;
+
+    var dx = tx - vx, dy = ty - vy;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var ux = dx / len, uy = dy / len;
+    var px = -uy, py = ux;            // 진행 방향의 수직 벡터
+    var headLen = 11, headHalf = 5.6;
+    var bx = tx - ux * headLen, by = ty - uy * headLen;
+    var c1x = bx + px * headHalf, c1y = by + py * headHalf;
+    var c2x = bx - px * headHalf, c2y = by - py * headHalf;
+    // 선은 화살촉 안쪽까지만 — 촉 끝이 뾰족하게 보이도록
+    var ex = tx - ux * (headLen * 0.55), ey = ty - uy * (headLen * 0.55);
+
+    svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    svg.setAttribute('width', w);
+    svg.setAttribute('height', h);
+    svg.querySelector('.arrow-line').setAttribute('d',
+      'M' + round1(x0) + ' ' + round1(y0) +
+      ' L' + round1(vx) + ' ' + round1(vy) +
+      ' L' + round1(ex) + ' ' + round1(ey));
+    svg.querySelector('.arrow-head').setAttribute('d',
+      'M' + round1(tx) + ' ' + round1(ty) +
+      ' L' + round1(c1x) + ' ' + round1(c1y) +
+      ' L' + round1(c2x) + ' ' + round1(c2y) + ' Z');
+  }
+
+  function paintArrows(root) {
+    requestAnimationFrame(function () {
+      var blocks = root.querySelectorAll('.price-block');
+      for (var i = 0; i < blocks.length; i++) drawPriceArrow(blocks[i]);
+    });
   }
 
   function buildCard(d) {
@@ -169,16 +228,17 @@
     card.appendChild(nameEl);
 
     if (hasDiscount) {
-      // 위: 원가 빨간 취소선 → 중간: Z자 번개 화살표 → 아래: 할인가 검정 굵은 글씨
+      // 위: 원가(진한 남색) → 아래: 할인가(빨강 굵은 글씨) — 그 위에 한 획 빨간 화살표 SVG를 겹쳐 그린다
+      // (원가를 대각선으로 관통해 취소선 → 오른쪽 끝에서 꺾어 할인가 위로 꽂힘)
       var block = el('div', 'price-block');
       var orig = el('div', 'price-orig');
       orig.appendChild(el('span', 'price-orig-num', origKrw.toLocaleString('ko-KR') + '원'));
       block.appendChild(orig);
-      block.appendChild(buildZapArrow());
       var sale = el('div', 'price-sale');
       sale.appendChild(el('span', 'price-sale-num', saleKrw.toLocaleString('ko-KR')));
       sale.appendChild(el('span', 'price-sale-won', '원'));
       block.appendChild(sale);
+      block.appendChild(buildPriceArrow());
       card.appendChild(block);
     } else {
       // 할인 없는 상품(정가 = 판매가)은 원가·번개 없이 판매가만 깔끔하게
@@ -271,6 +331,7 @@
     }
 
     list.forEach(function (d) { cardsEl.appendChild(buildCard(d)); });
+    paintArrows(cardsEl);
   }
 
   /* ---------- 헤더·푸터 ---------- */
@@ -346,9 +407,24 @@
       .catch(showError);
   }
 
+  // 화면 폭·글꼴이 바뀌면 화살표 좌표를 다시 잰다
+  var resizeTick = 0;
+  window.addEventListener('resize', function () {
+    if (resizeTick) cancelAnimationFrame(resizeTick);
+    resizeTick = requestAnimationFrame(function () {
+      resizeTick = 0;
+      var cardsEl = $('cards');
+      if (cardsEl) paintArrows(cardsEl);
+    });
+  });
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', load);
   } else {
     load();
   }
+  window.addEventListener('load', function () {
+    var cardsEl = $('cards');
+    if (cardsEl) paintArrows(cardsEl);
+  });
 })();

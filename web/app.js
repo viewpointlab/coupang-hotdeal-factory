@@ -49,11 +49,29 @@
     return Number(parts[1]) + '월 ' + Number(parts[2]) + '일 (' + d.weekday + '요일)';
   }
 
-  /* ---------- 요일별 필터 ---------- */
+  /* ---------- 탭별 목록 ---------- */
+  var BUCKET_RANK = { main: 0, mid: 1, bait: 2 };
+
+  function bucketRank(d) {
+    return Object.prototype.hasOwnProperty.call(BUCKET_RANK, d.price_bucket) ? BUCKET_RANK[d.price_bucket] : 1;
+  }
+
+  /* 오늘 탭은 날짜와 상관없이 지금 살아 있는 특가 전부 — 본 게임 → 중간가 → 미끼, 같은 가격대는 높은 가격 순 */
+  function dealsForToday() {
+    return state.deals.slice().sort(function (a, b) {
+      var r = bucketRank(a) - bucketRank(b);
+      if (r) return r;
+      var pa = typeof a.price_krw === 'number' ? a.price_krw : 0;
+      var pb = typeof b.price_krw === 'number' ? b.price_krw : 0;
+      if (pb !== pa) return pb - pa;
+      return String(b.posted_at || '').localeCompare(String(a.posted_at || ''));
+    });
+  }
+
   function dealsForTab(key) {
     var deals = state.deals;
     if (key === 'today') {
-      return deals.filter(function (d) { return d.date === state.data.today; });
+      return dealsForToday();
     }
     var idx = WEEK.indexOf(key);
     if (idx < 0) return [];
@@ -116,10 +134,7 @@
     var card = el('article', 'card');
 
     var top = el('div', 'card-top');
-    var hasPartner = !!safeUrl(d.partners_url);
-    var badge = el('span', 'badge ' + (hasPartner ? 'badge-partner' : 'badge-source'),
-      hasPartner ? '파트너스 링크' : '출처 확인');
-    top.appendChild(badge);
+    top.appendChild(el('span', 'badge badge-partner', '쿠팡 파트너스'));
     var st = shortTime(d);
     if (st) {
       var time = el('time', 'card-time', st);
@@ -147,29 +162,18 @@
     card.appendChild(tags);
 
     var meta = el('div', 'card-meta');
-    if (d.source_label) meta.appendChild(el('span', null, d.source_label));
-    if (d.source_label && d.posted_display) meta.appendChild(el('span', 'sep', '·'));
     if (d.posted_display) meta.appendChild(el('span', null, d.posted_display));
     card.appendChild(meta);
 
     var actions = el('div', 'card-actions');
-    if (hasPartner) {
+    var url = safeUrl(d.partners_url);
+    if (url) {
       var buy = el('a', 'cta cta-primary', '쿠팡 최저가 보기 →');
-      buy.href = d.partners_url;
+      buy.href = url;
       buy.target = '_blank';
       buy.rel = 'sponsored noopener noreferrer';
       actions.appendChild(buy);
       actions.appendChild(el('span', 'cta-note', '쿠팡 파트너스 제휴 링크'));
-    } else {
-      var src = safeUrl(d.source_url);
-      if (src) {
-        var link = el('a', 'cta cta-ghost', '원문 글 보기 ↗');
-        link.href = src;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer nofollow';
-        actions.appendChild(link);
-      }
-      actions.appendChild(el('span', 'cta-note', '파트너스 링크 준비 중'));
     }
     card.appendChild(actions);
 
@@ -208,18 +212,24 @@
     }
 
     var first = list[0];
-    titleEl.textContent = dateLabel(first) + ' · ' + list.length + '건';
-
-    if (first.date === state.data.today) {
-      chipEl.textContent = '오늘 진행 중';
+    if (isTodayTab) {
+      titleEl.textContent = '오늘의 특가 · ' + list.length + '건';
+      chipEl.textContent = '지금 구매 가능';
       chipEl.className = 'day-chip';
       chipEl.hidden = false;
     } else {
-      chipEl.textContent = '지난 요일 · 가격 변동 가능';
-      chipEl.className = 'day-chip past';
-      chipEl.hidden = false;
-      noteEl.textContent = '지난 요일 특가예요. 품절·가격이 바뀌었을 수 있으니 구매 전에 꼭 확인하세요.';
-      noteEl.hidden = false;
+      titleEl.textContent = dateLabel(first) + ' · ' + list.length + '건';
+      if (first.date === state.data.today) {
+        chipEl.textContent = '오늘 진행 중';
+        chipEl.className = 'day-chip';
+        chipEl.hidden = false;
+      } else {
+        chipEl.textContent = '지난 요일 · 가격 변동 가능';
+        chipEl.className = 'day-chip past';
+        chipEl.hidden = false;
+        noteEl.textContent = '지난 요일 특가예요. 품절·가격이 바뀌었을 수 있으니 구매 전에 꼭 확인하세요.';
+        noteEl.hidden = false;
+      }
     }
 
     list.forEach(function (d) { cardsEl.appendChild(buildCard(d)); });
@@ -236,7 +246,6 @@
     }
     var upd = fmtUpdated(data.generated_at);
     $('updated').textContent = upd ? ('최근 갱신 ' + upd) : '';
-    if (b.repo_url && safeUrl(b.repo_url)) $('repoLink').href = b.repo_url;
 
     var oc = $('openchat');
     var ocUrl = safeUrl(b.openchat_url);
@@ -263,9 +272,10 @@
 
   function init(data) {
     if (!data || !Array.isArray(data.deals)) throw new Error('bad data');
+    // 제휴 링크가 있는 특가만 그린다 — 링크 없는 특가는 남 좋은 일이 되므로 숨긴다
     state.data = data;
-    state.deals = data.deals.slice().sort(function (a, b) {
-      return String(b.posted_at || '').localeCompare(String(a.posted_at || ''));
+    state.deals = data.deals.filter(function (d) {
+      return d && d.status === 'active' && safeUrl(d.partners_url);
     });
     fillChrome(data);
 

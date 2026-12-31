@@ -7,6 +7,7 @@
 - 두뇌: **Gemini 무료 API** (`gemini-3.5-flash-lite` → 실패 시 `gemini-3.5-flash` … 자동 전환)
 - 손발: **GitHub Actions** — 매일 4회(09:00 · 13:00 · 18:00 · 21:00 KST) + `workflow_dispatch` 수동 실행
 - 결과물: `drafts/YYYY-MM-DD-HH.md` · **GitHub Issue** `[쿠팡 핫딜] YYYY-MM-DD · N건`(그날 이슈에 누적 갱신) · Actions Summary
+- **요일별 특가 보드**: <https://salim-hotdeal-board.pages.dev/> — `drafts/` 를 요일별 탭으로 보여주는 Cloudflare Pages 보드 (아래 「살림줍줍 특가 보드」 절)
 - **자동 게시·자동 발송은 없습니다.** 초안만 만들어 두고, 사람이 폰에서 파트너스 링크를 넣어 복붙합니다.
 
 ## 매 실행마다 하는 일
@@ -126,3 +127,140 @@ python3 fetch_hotdeals.py --no-state    # seen.json 갱신 안 함
 - GitHub 크론은 예정 시각보다 몇 분~수십 분 늦게 돌 수 있습니다.
 - 무료 Gemini API는 가끔 503(과부하)을 내서 다음 모델로 자동 전환합니다.
 - 공개 저장소는 Actions 무료 한도가 사실상 무제한입니다.
+
+---
+
+## 🗓️ 살림줍줍 특가 보드 (Cloudflare Pages · 0원)
+
+**라이브**: https://salim-hotdeal-board.pages.dev/
+
+공장이 `drafts/*.md` 에 쌓아 둔 **실제 수집 특가만** 요일별 탭(`오늘`·`월`·`화`·`수`·`목`·`금`·`토`·`일`)으로 보여주는 정적 보드입니다.
+외부 빌드 툴 없이 순수 HTML/CSS/JS + `data/deals.json` 하나로 돌고, 호스팅은 Cloudflare Pages 무료 플랜(상업용 OK)입니다.
+없는 특가·가짜 할인율은 만들지 않으며, 초안에 적힌 값만 그대로 옮깁니다.
+
+### 구성
+
+| 경로 | 역할 |
+| --- | --- |
+| `build_site.py` | `drafts/*.md` 파싱 → `data/deals.json` → `dist/` 빌드 (+ 종료·품절 라이브 재확인) |
+| `web/` | 정적 사이트 소스 — `index.html` · `styles.css` · `app.js` · `favicon.svg` · `_headers` |
+| `board.json` | 보드 설정 — 제목·부제·공정위 고지·오픈채팅방 링크(`openchat_url`, 미정이면 `null` → 배너 숨김) |
+| `partners/links.json` | 쿠팡 파트너스 링크를 넣는 곳 (키: 딜 id 또는 원문 URL) |
+| `data/deals.json` | 빌드 결과 — 보드가 fetch 하는 실제 데이터 |
+| `state/status.json` | 라이브 재확인 결과 기록 (`closed` 판정은 다음 빌드에서도 유지) |
+| `dist/` | Cloudflare Pages 로 올리는 배포본 (`web/` + `data/deals.json`) |
+| `deploy_pages.py` | Cloudflare Pages Direct Upload 배포 (프로젝트 `salim-hotdeal-board`) |
+| `refresh_board.sh` | **원클릭 갱신** — `git pull` → `build_site.py` → `deploy_pages.py` |
+
+### 원클릭 갱신
+
+```bash
+cd projects/coupang-hotdeal-factory
+./refresh_board.sh                 # 최신 drafts 당기기 → 빌드(+라이브 재확인) → 배포
+./refresh_board.sh --no-recheck    # 라이브 재확인 없이 빌드 + 배포
+python3 build_site.py              # 빌드만 (data/deals.json · dist/)
+CF_API_TOKEN=... python3 deploy_pages.py   # 배포만 (dist/ → https://salim-hotdeal-board.pages.dev)
+```
+
+`CF_API_TOKEN` 은 금고의 이름 있는 시크릿(`CF_API_TOKEN`)이 환경변수로 들어옵니다. `CF_ACCOUNT_ID` 는 `3b9ca590d44dceb1a3bdf593b300c2dc`.
+`deploy_pages.py` 는 `dist/` 에 핵심 파일이 없거나 `deals` 목록에 `active` 가 아닌 특가가 섞여 있으면 배포를 거부합니다(exit 1).
+
+> GitHub Actions 자동 재배포는 아직 연결하지 않았습니다. 붙이려면 저장소 시크릿에 `CF_API_TOKEN` 을 추가하고
+> `hotdeal-watch.yml` 마지막에 `python build_site.py && python deploy_pages.py` 스텝을 넣으면 됩니다.
+
+### 데이터 스키마 (`data/deals.json`)
+
+```json
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-31T13:05:38+09:00",
+  "timezone": "Asia/Seoul",
+  "board": {
+    "title": "살림줍줍 특가 보드",
+    "subtitle": "쿠팡 특가만 모아서 · 요일별로 한눈에",
+    "notice": "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
+    "refresh_note": "매일 09·13·18·21시 자동 갱신",
+    "openchat_url": null,
+    "repo_url": "https://github.com/viewpointlab/coupang-hotdeal-factory"
+  },
+  "today": "2026-12-31",
+  "today_weekday": "목",
+  "counts": { "total": 3, "active": 3, "closed": 0 },
+  "days": [ { "date": "2026-12-31", "weekday": "목", "weekday_num": 3, "count": 3 } ],
+  "deals": [
+    {
+      "id": "moeum:264774",
+      "product_name": "아빠새) 붙이는 키재기 동물스티커",
+      "price_display": "3,890원",
+      "price_krw": 3890,
+      "point_line": "붙이는 키재기 동물스티커 3,890원에 나왔어요",
+      "delivery": "",
+      "discount": "",
+      "source_label": "핫딜모음·어미새",
+      "source_url": "https://eomisae.co.kr/rt/218357249",
+      "posted_at": "2026-12-31T12:33:00+09:00",
+      "posted_display": "2026-12-31 12:33 KST",
+      "date": "2026-12-31",
+      "weekday": "목",
+      "weekday_num": 3,
+      "status": "active",
+      "closed_reason": null,
+      "closed_at": null,
+      "partners_url": null,
+      "link_status": "source_only",
+      "badge": "출처 확인"
+    }
+  ],
+  "closed": []
+}
+```
+
+- **`status`**: `active` | `closed`. 보드가 그리는 목록은 **`deals`(active만)** 이고, `closed` 특가는 `closed` 배열에 기록만 남기고 노출 목록에서 빠집니다(자동 삭제).
+- `deals`·`closed` 의 모든 특가 항목에 `status` 필드가 들어 있습니다.
+- `days` 는 active 특가가 있는 날짜별 요약, `today` 는 가장 최근 수집일(요일 탭 `오늘` 의 기준).
+
+### 특가 종료·품절 감지 → 보드 자동 제외(삭제) 규칙
+
+`build_site.py` 가 아래 중 하나라도 잡히면 그 특가를 **`closed`** 로 판정하고 **`deals` 노출 목록에서 뺍니다**(삭제):
+
+1. **정적 감지(초안 파싱)** — 원문 제목·발췌·본문에 `[종료]` · `[품절]` · `[마감]` · `종료됨` · `품절됨` · `마감됨` · `판매종료` 표시, 또는 수집 당시 `sold_out=true`("품절/종료: 예"), 또는 `config.json` 의 `soldout_keywords`.
+2. **라이브 재확인(기본 켜짐, 빌드마다)** — active 특가의 **핫딜모음 중계 페이지(`https://hotdealmoeum.com/deal/{id}`) → 원문 글 URL** 순으로 다시 받아서
+   - HTTP **404 · 410** (글이 내려감) → `closed`
+   - JSON-LD 재고 상태 `OutOfStock` · `SoldOut` · `Discontinued` → `closed`
+   - `<title>` · `<h1>` · 상품명에 위 종료·품절 표시 → `closed`
+   - 200 정상 → `active`
+   - 403 · 타임아웃 등으로 판단 불가 → 기존 상태 유지
+   - 쿠팡(`coupang.com`) 직접 요청은 코드 가드로 막혀 있습니다.
+   닫힌 판정은 `state/status.json` 에 남아 다음 빌드에서도 유지되며, 끄려면 `--no-recheck`.
+
+### 제휴 링크(파트너스 링크) 넣는 법
+
+`partners/links.json`:
+
+```json
+{
+  "links": {
+    "moeum:264774": "https://link.coupang.com/re/AFFSDP?lptag=...",
+    "https://eomisae.co.kr/rt/218368017": "https://link.coupang.com/re/AFFSDP?lptag=..."
+  }
+}
+```
+
+- 키는 딜 id(`moeum:264774`) 또는 원문 글 URL 둘 다 지원합니다. 링크를 넣고 다시 빌드하면 `partners_url` 이 채워지고
+  배지가 **`파트너스 링크`**, 버튼이 **`쿠팡 최저가 보기 →`** 로 바뀝니다(`rel="sponsored noopener noreferrer"`).
+- 링크가 없으면 `partners_url: null` · 배지 **`출처 확인`** · 버튼은 `원문 글 보기 ↗` + `파트너스 링크 준비 중` 문구만 노출됩니다(허위 링크 없음).
+
+### 화면 구성
+
+- 상단: **`살림줍줍 특가 보드`** · 최근 갱신 시각(KST) · 오픈채팅방 배너 자리(`openchat_url` 이 생기면 입장 버튼, 미정이면 숨김).
+- 요일 탭: `오늘` · `월` · `화` · `수` · `목` · `금` · `토` · `일` (기본 `오늘` = 가장 최근 수집일, 요일 탭은 그 요일의 최근 날짜 기준).
+  상품이 없는 요일은 `아직 수집된 특가가 없어요` + `매일 09·13·18·21시 자동 갱신`.
+- 카드: 상태 배지(`출처 확인` / `파트너스 링크`) · 게시 시각 · 상품명 · **가격 큰 굵은 숫자** · 한 줄 포인트 · 출처 · 게시 시각(KST) · 버튼.
+- 지난 요일은 `지난 요일 · 가격 변동 가능` 칩 + 안내 문구.
+- 하단 고정 공정위 고지: `이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.`
+- 라이트/다크 자동(`prefers-color-scheme`), 모바일 우선(390px 기준), 700px 이상 2열 그리드.
+
+### 초안 파일의 구조화 기록 (`<!-- deal-data:{...} -->`)
+
+`fetch_hotdeals.py` 가 초안 파일(`drafts/*.md`)에도 이슈 본문과 같은 `<!-- deal-data:{...} -->` 주석을 남깁니다.
+`build_site.py` 는 이 기록에서 `id`·`source_url`·`posted_display`·`sold_out` 등을 읽고, 기록이 없는 옛 초안은 마크다운을 직접 파싱합니다.

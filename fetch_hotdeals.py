@@ -926,7 +926,9 @@ def render_draft_file(date_str: str, hour_str: str, drafts: list[dict], by_id: d
              f"모델 `{stats['model']}` · 최근 {stats['window_hours']}시간")
     L.append("")
     for i, d in enumerate(drafts, 1):
-        L.append(draft_block(i, d, by_id[d["candidate_id"]]))
+        # for_issue=True → 초안 파일에도 <!-- deal-data:{...} --> 구조화 기록을 남긴다.
+        # (요일별 특가 보드 build_site.py 가 이 기록으로 id·원문 URL·품절 여부를 읽는다)
+        L.append(draft_block(i, d, by_id[d["candidate_id"]], for_issue=True))
     if skipped:
         L.append("---")
         L.append("")

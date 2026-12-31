@@ -130,6 +130,19 @@
   }
 
   /* ---------- 카드 ---------- */
+  /* 원가 취소선 끝에서 할인가로 꺾여 내려오는 Z자 번개 화살표 (인라인 SVG, 장식) */
+  function buildZapArrow() {
+    var wrap = el('div', 'price-arrow');
+    wrap.setAttribute('aria-hidden', 'true');
+    wrap.innerHTML =
+      '<svg class="zap-svg" viewBox="0 0 36 42" width="30" height="35" aria-hidden="true" focusable="false">' +
+        '<path class="zap-stroke zap-glow" d="M29 5 H8 L28 23 H13 L22 36" />' +
+        '<path class="zap-stroke zap-core" d="M29 5 H8 L28 23 H13 L22 36" />' +
+        '<path class="zap-head" d="M24.8 41 L15.8 36.6 L24.7 30.6 Z" />' +
+      '</svg>';
+    return wrap;
+  }
+
   function buildCard(d) {
     var card = el('article', 'card');
 
@@ -143,16 +156,41 @@
     }
     card.appendChild(top);
 
-    card.appendChild(el('h3', 'card-name', d.product_name || '상품명 없음'));
+    // 할인 표시는 검증된 원가가 판매가보다 클 때만 — 원가·번개·퍼센트를 지어내지 않는다
+    var saleKrw = (typeof d.price_krw === 'number' && d.price_krw > 0) ? d.price_krw : null;
+    var origKrw = (typeof d.original_price_krw === 'number' && d.original_price_krw > 0) ? d.original_price_krw : null;
+    var pct = (typeof d.discount_pct === 'number' && d.discount_pct > 0) ? d.discount_pct : null;
+    var hasDiscount = !!(saleKrw && origKrw && origKrw > saleKrw && pct);
 
-    var price = el('p', 'card-price');
-    if (typeof d.price_krw === 'number' && d.price_krw > 0) {
-      price.appendChild(el('span', 'price-num', d.price_krw.toLocaleString('ko-KR')));
-      price.appendChild(el('span', 'price-won', '원'));
+    // 상품명 + 바로 옆에 OO% 할인 배지 (이름이 길면 배지는 첫 줄 오른쪽 옆에)
+    var nameEl = el('h3', 'card-name');
+    nameEl.appendChild(el('span', 'card-name-text', d.product_name || '상품명 없음'));
+    if (hasDiscount) nameEl.appendChild(el('span', 'discount-badge', pct + '% 할인'));
+    card.appendChild(nameEl);
+
+    if (hasDiscount) {
+      // 위: 원가 빨간 취소선 → 중간: Z자 번개 화살표 → 아래: 할인가 검정 굵은 글씨
+      var block = el('div', 'price-block');
+      var orig = el('div', 'price-orig');
+      orig.appendChild(el('span', 'price-orig-num', origKrw.toLocaleString('ko-KR') + '원'));
+      block.appendChild(orig);
+      block.appendChild(buildZapArrow());
+      var sale = el('div', 'price-sale');
+      sale.appendChild(el('span', 'price-sale-num', saleKrw.toLocaleString('ko-KR')));
+      sale.appendChild(el('span', 'price-sale-won', '원'));
+      block.appendChild(sale);
+      card.appendChild(block);
     } else {
-      price.appendChild(el('span', 'price-text', d.price_display || '가격 확인 필요'));
+      // 할인 없는 상품(정가 = 판매가)은 원가·번개 없이 판매가만 깔끔하게
+      var price = el('p', 'card-price');
+      if (saleKrw) {
+        price.appendChild(el('span', 'price-num', saleKrw.toLocaleString('ko-KR')));
+        price.appendChild(el('span', 'price-won', '원'));
+      } else {
+        price.appendChild(el('span', 'price-text', d.price_display || '가격 확인 필요'));
+      }
+      card.appendChild(price);
     }
-    card.appendChild(price);
 
     if (d.point_line) card.appendChild(el('p', 'card-point', d.point_line));
 

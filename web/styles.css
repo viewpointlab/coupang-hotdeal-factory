@@ -11,6 +11,8 @@
   --accent: #ff5a36;
   --accent-ink: #c2360f;
   --accent-soft: #ffede6;
+  --price-orig: #dc2626;   /* 원가 — 빨간 취소선 */
+  --price-sale: #111827;   /* 할인가 — 검정 굵은 글씨 */
   --badge-src-bg: #eceef2;
   --badge-src-ink: #4b5261;
   --shadow: 0 1px 2px rgba(24, 20, 14, .05), 0 10px 26px rgba(24, 20, 14, .06);
@@ -29,6 +31,8 @@
     --accent: #ff6b47;
     --accent-ink: #ff9a7c;
     --accent-soft: #2b1a14;
+    --price-orig: #ff6b5a;
+    --price-sale: #f8fafc;
     --badge-src-bg: #242a35;
     --badge-src-ink: #aab4c3;
     --shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 12px 30px rgba(0, 0, 0, .4);
@@ -130,10 +134,37 @@ a { color: inherit; }
 .badge-source { background: var(--badge-src-bg); color: var(--badge-src-ink); }
 .badge-partner { background: var(--accent-soft); color: var(--accent-ink); }
 .card-time { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.card-name { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.4; }
+.card-name { margin: 0; display: flex; align-items: flex-start; gap: 8px; font-size: 16px; font-weight: 700; line-height: 1.4; }
+.card-name-text { flex: 0 1 auto; min-width: 0; }
+/* 상품명 바로 옆 OO% 할인 배지 */
+.discount-badge {
+  flex: 0 0 auto; display: inline-flex; align-items: center; margin-top: 1px; padding: 3px 9px; border-radius: 9px;
+  background: linear-gradient(135deg, #ff5a36 0%, #e53935 100%); color: #fff;
+  font-size: 13px; font-weight: 800; line-height: 1.25; letter-spacing: -0.02em;
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+  box-shadow: 0 3px 10px rgba(229, 57, 53, .28);
+}
 .card-price { margin: 0; display: flex; align-items: baseline; gap: 2px; }
-.price-num { font-size: 30px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.12; font-variant-numeric: tabular-nums; }
-.price-won { font-size: 16px; font-weight: 700; }
+.price-num { font-size: 30px; font-weight: 900; letter-spacing: -0.035em; line-height: 1.12; color: var(--price-sale); font-variant-numeric: tabular-nums; }
+.price-won { font-size: 16px; font-weight: 800; color: var(--price-sale); }
+/* 가격 블록 — 위: 원가(빨간 취소선 크게) · 중간: Z자 번개 화살표 · 아래: 할인가(검정 굵은 글씨 크게) */
+.price-block { display: flex; flex-direction: column; align-items: flex-start; margin: 2px 0 0; }
+.price-orig { line-height: 1.15; }
+.price-orig-num {
+  display: inline-block; font-size: 21px; font-weight: 800; letter-spacing: -0.02em;
+  color: var(--price-orig); text-decoration: line-through;
+  text-decoration-color: var(--price-orig); text-decoration-thickness: 2.5px;
+  font-variant-numeric: tabular-nums;
+}
+.price-arrow { margin: 2px 0 0; padding-left: 46px; line-height: 0; }
+.zap-svg { display: block; width: 34px; height: 40px; overflow: visible; filter: drop-shadow(0 2px 3px rgba(249, 115, 22, .35)); }
+.zap-stroke { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.zap-glow { stroke: #f97316; stroke-width: 5; }
+.zap-core { stroke: #fde047; stroke-width: 1.9; }
+.zap-head { fill: #ef4444; stroke: #dc2626; stroke-width: 1.2; stroke-linejoin: round; }
+.price-sale { display: flex; align-items: baseline; gap: 2px; line-height: 1.08; }
+.price-sale-num { font-size: 30px; font-weight: 900; letter-spacing: -0.035em; color: var(--price-sale); font-variant-numeric: tabular-nums; }
+.price-sale-won { font-size: 16px; font-weight: 800; color: var(--price-sale); }
 .price-text { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
 .card-point { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
 .card-tags { display: flex; flex-wrap: wrap; gap: 6px; }

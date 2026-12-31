@@ -14,9 +14,12 @@ drafts/*.md (쿠팡 핫딜 공장이 매 실행마다 남기는 초안)을 읽�
       - 원문 제목·본문에 [종료] · [품절] · [마감] · 종료됨 · 품절됨 표시
       - 라이브 재확인(기본 켜짐): 원문/중계 페이지가 404·410 이거나 재고 OutOfStock 표시
       → closed 로 판정한다.
-  · closed 특가는 data/deals.json 의 "deals"(보드 노출 목록)에서 빠지고 "closed" 에 기록만 남는다.
-  · 제휴 링크: partners/links.json 에 링크를 넣으면 그 특가의 partners_url 이 채워지고
-    보드 카드가 "쿠팡 최저가 보기" 버튼으로 바뀐다. 없으면 partners_url=null + "출처 확인" 배지.
+  · closed 특가는 data/deals.json 의 "deals"(보드 노출 목록)에서 빠지고 "closed" 에 기록만 남긴다.
+  · 제휴 링크: partners/links.json 에 링크를 넣으면 그 특가의 partners_url 이 채워진다.
+    partners_url 이 있는 active 특가만 보드에 노출한다(링크 없는 특가는 자동 숨김 — 남 좋은 일 방지).
+  · 공개본(data/deals.json)에는 출처(원문 URL·커뮤니티명·상품 URL·초안 경로)를 넣지 않는다.
+    원문 URL 은 내부 상태(state/status.json)·종료 확인용으로만 쓴다.
+  · 정렬: 본 게임(≥2만 원) → 중간가 → 미끼, 같은 가격대는 높은 가격 순.
 
 사용
   python3 build_site.py               # 파싱 + 라이브 재확인 + data/deals.json + dist/
@@ -65,8 +68,16 @@ DEFAULT_BOARD = {
     "notice": "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
     "refresh_note": "매일 09·13·18·21시 자동 갱신",
     "openchat_url": None,
-    "repo_url": "https://github.com/viewpointlab/coupang-hotdeal-factory",
 }
+
+# 공개 보드(data/deals.json)에 넣는 필드 — 출처 관련(source_url·source_label·product_url·draft·id)은 제외
+PUBLIC_DEAL_FIELDS = (
+    "product_name", "price_display", "price_krw", "price_bucket",
+    "point_line", "delivery", "discount",
+    "posted_at", "posted_display", "date", "weekday", "weekday_num",
+    "status", "partners_url", "badge", "meta",
+)
+BUCKET_RANK = {"main": 0, "mid": 1, "bait": 2}
 
 # --------------------------------------------------------------------------- #
 # 종료·품절 판정 규칙
@@ -293,11 +304,26 @@ def normalise(raw: dict, cfg: dict) -> dict:
         if hit:
             status, closed_reason = "closed", f"원문 표시 감지 — {hit}"
 
+    bucket = _clean(raw.get("price_bucket"))
+    if bucket not in BUCKET_RANK:
+        mix = cfg.get("price_mix") or {}
+        main_min = int(mix.get("main_min_krw", 20000))
+        bait_max = int(mix.get("bait_max_krw", 10000))
+        if price_krw is None:
+            bucket = "mid"
+        elif price_krw >= main_min:
+            bucket = "main"
+        elif price_krw <= bait_max:
+            bucket = "bait"
+        else:
+            bucket = "mid"
+
     deal = {
         "id": raw["id"],
         "product_name": raw["product_name"],
         "price_display": raw.get("price_display", ""),
         "price_krw": price_krw,
+        "price_bucket": bucket,
         "point_line": raw.get("point_line", ""),
         "delivery": raw.get("delivery", ""),
         "discount": raw.get("discount", ""),
@@ -335,11 +361,16 @@ def attach_partner_link(deal: dict, links: dict) -> None:
     if url:
         deal["partners_url"] = url
         deal["link_status"] = "partners"
-        deal["badge"] = "파트너스 링크"
+        deal["badge"] = "쿠팡 파트너스"
     else:
         deal["partners_url"] = None
         deal["link_status"] = "source_only"
-        deal["badge"] = "출처 확인"
+        deal["badge"] = ""
+
+
+def public_view(deal: dict) -> dict:
+    """공개 보드용 — 출처(원문 URL·커뮤니티명·상품 URL·딜 id·초안 경로)를 뺀 사본."""
+    return {k: deal.get(k) for k in PUBLIC_DEAL_FIELDS}
 
 
 # --------------------------------------------------------------------------- #
@@ -497,6 +528,24 @@ def build(args) -> int:
             raw_by_id[it["id"]] = it  # 시간순 정렬이므로 나중 파일이 이긴다
 
     deals = [normalise(r, cfg) for r in raw_by_id.values()]
+    # partners/links.json 의 overrides — 링크 발급 시점에 확인한 실제 상품명·현재 판매가로 초안 값을 고친다
+    overrides = partners_doc.get("overrides", {}) if isinstance(partners_doc, dict) else {}
+    if isinstance(overrides, dict):
+        n_ov = 0
+        for did, ov in overrides.items():
+            if did in raw_by_id and isinstance(ov, dict):
+                for key in ("product_name", "price_display", "discount", "delivery", "point_line"):
+                    val = _clean(ov.get(key))
+                    if val:
+                        raw_by_id[did][key] = val
+                        n_ov += 1
+                if _clean(ov.get("price_display")):
+                    raw_by_id[did].pop("price_bucket", None)  # 가격이 바뀌었으면 가격대로 다시 분류
+                if _clean(ov.get("delivery")):
+                    raw_by_id[did].pop("delivery_tag", None)
+        if n_ov and not args.quiet:
+            log(f"[overrides] {n_ov}개 값 반영 (partners/links.json)")
+        deals = [normalise(r, cfg) for r in raw_by_id.values()]
     for d in deals:
         attach_partner_link(d, links)
 
@@ -538,8 +587,14 @@ def build(args) -> int:
             state["updated_at"] = now_iso
             save_state(STATE_FILE, state)
 
-    active = sorted([d for d in deals if d["status"] == "active"],
-                    key=lambda d: (d["posted_at"], d["id"]), reverse=True)
+    active_all = [d for d in deals if d["status"] == "active"]
+    # 제휴 링크가 붙은 active 특가만 공개한다 — 링크 없는 특가는 자동 숨김
+    active = sorted([d for d in active_all if d.get("partners_url")],
+                    key=lambda d: (BUCKET_RANK.get(d.get("price_bucket"), 1),
+                                   -(d.get("price_krw") or 0),
+                                   d["posted_at"], d["id"]))
+    hidden = sorted([d for d in active_all if not d.get("partners_url")],
+                    key=lambda d: d["posted_at"], reverse=True)
     closed = sorted([d for d in deals if d["status"] == "closed"],
                     key=lambda d: (d["posted_at"], d["id"]), reverse=True)
 
@@ -571,18 +626,19 @@ def build(args) -> int:
             "notice": board["notice"],
             "refresh_note": board["refresh_note"],
             "openchat_url": board.get("openchat_url") or None,
-            "repo_url": board.get("repo_url", ""),
         },
         "today": today,
         "today_weekday": WEEKDAYS[today_dt.weekday()],
         "counts": {
             "total": len(deals),
             "active": len(active),
+            "hidden": len(hidden),
             "closed": len(closed),
         },
         "days": days,
-        "deals": active,
-        "closed": closed,
+        "deals": [public_view(d) for d in active],
+        "closed": [{"product_name": d["product_name"], "date": d["date"],
+                    "closed_at": d.get("closed_at")} for d in closed],
     }
     text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
 
@@ -598,10 +654,12 @@ def build(args) -> int:
     (DIST_DIR / "data").mkdir(parents=True, exist_ok=True)
     (DIST_DIR / "data" / "deals.json").write_text(text, encoding="utf-8")
 
-    log(f"[write] data/deals.json — active {len(active)} · closed {len(closed)} · today {today}({WEEKDAYS[today_dt.weekday()]})")
+    log(f"[write] data/deals.json — 공개 {len(active)} · 숨김(링크 없음) {len(hidden)} · closed {len(closed)} · today {today}({WEEKDAYS[today_dt.weekday()]})")
     log(f"[write] dist/ — index.html · styles.css · app.js · favicon.svg · data/deals.json")
     for d in active:
-        log(f"  · {d['posted_display']}  {d['product_name']}  {d['price_display']}  [{d['badge']}]  {d['id']}")
+        log(f"  · [{d.get('price_bucket')}] {d['product_name']}  {d['price_display']}  {d['partners_url']}")
+    for d in hidden:
+        log(f"  (숨김) {d['product_name']}  {d['price_display']} — 제휴 링크 없음")
     for d in closed:
         log(f"  x {d['product_name']}  — {d['closed_reason']}")
     return 0
